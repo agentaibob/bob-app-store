@@ -3,7 +3,7 @@
 Community App Store z aplikacjami autorstwa Boba. Dodaj URL:
 `https://github.com/agentaibob/bob-app-store`
 
-![Netmon](https://img.shields.io/badge/netmon-1.0.34-green) ![Garmin](https://img.shields.io/badge/garmin-1.0.4-green) ![Hermes Monitor](https://img.shields.io/badge/hermes_monitor-1.30.0-green) ![Raspberry Monitor](https://img.shields.io/badge/raspberry_monitor-0.1.15-green) ![PowerWall](https://img.shields.io/badge/powerwall-0.1.0-green)
+![Netmon](https://img.shields.io/badge/netmon-1.0.34-green) ![Garmin](https://img.shields.io/badge/garmin-1.0.4-green) ![Hermes Monitor](https://img.shields.io/badge/hermes_monitor-1.30.0-green) ![Raspberry Monitor](https://img.shields.io/badge/raspberry_monitor-0.1.15-green) ![PowerWall](https://img.shields.io/badge/powerwall-0.1.1-green)
 
 ---
 
@@ -110,7 +110,7 @@ BMS JK-B1A8S-10P, inwerter VOLT SINUS PRO ULTRA 2000 (1000 W ciągłe),
 licznik Tuya **PowerWall**, gniazdka Tuya **UPS** i **+PWR**.
 
 - Port: 8790
-- Dane: montuje `/home/umbrel/umbrel/app-data/hermes-agent/data/offgrid:/data`
+- Dane: montuje `/home/umbrel/umbrel/app-data/hermes-agent/data/hermes/offgrid:/data`
   (konfiguracja `config.json`, `tuya.env`, historia `history.db`, `index.html`)
 - Tryb demo: gdy brak danych z Tuya, symuluje dzień wg parametrów z `config.json`
 - API: `/api/health`, `/api/state`, `/api/control`, `/api/debug` (nagłówek `X-Pin`)
