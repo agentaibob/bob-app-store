@@ -4,7 +4,7 @@ name: PowerWall
 tagline: Podgląd na żywo awaryjnego zestawu off-grid 12 V
 icon: https://raw.githubusercontent.com/agentaibob/bob-app-store/main/bob-offgrid-monitor/icon.svg
 category: Utilities
-version: "0.1.1"
+version: "0.1.2"
 port: 8790
 description: >-
   Dashboard awaryjnego off-grid: 4 ogniwa LiFePO4 280 Ah 12,8 V, BMS JK,
