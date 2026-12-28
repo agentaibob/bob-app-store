@@ -3,7 +3,7 @@
 Community App Store z aplikacjami autorstwa Boba. Dodaj URL:
 `https://github.com/agentaibob/bob-app-store`
 
-![Netmon](https://img.shields.io/badge/netmon-1.0.34-green) ![Garmin](https://img.shields.io/badge/garmin-1.0.4-green) ![Hermes Monitor](https://img.shields.io/badge/hermes_monitor-1.30.0-green) ![Raspberry Monitor](https://img.shields.io/badge/raspberry_monitor-0.1.15-green)
+![Netmon](https://img.shields.io/badge/netmon-1.0.34-green) ![Garmin](https://img.shields.io/badge/garmin-1.0.4-green) ![Hermes Monitor](https://img.shields.io/badge/hermes_monitor-1.30.0-green) ![Raspberry Monitor](https://img.shields.io/badge/raspberry_monitor-0.1.15-green) ![PowerWall](https://img.shields.io/badge/powerwall-0.1.0-green)
 
 ---
 
@@ -100,6 +100,22 @@ i **Hades Gateway** (serwer WireGuard z wyjściem przez sieć Tor).
     (urządzenie → WireGuard → Tor → Internet) + panele MB per urządzenie
 - Endpoints: `/` (dashboard), `/api/snapshot`, `/api/config`,
   `/health`
+
+---
+
+## 5. PowerWall (bob-offgrid-monitor)
+
+Dashboard awaryjnego zestawu off-grid 12 V: 4 ogniwa LiFePO4 280 Ah,
+BMS JK-B1A8S-10P, inwerter VOLT SINUS PRO ULTRA 2000 (1000 W ciągłe),
+licznik Tuya **PowerWall**, gniazdka Tuya **UPS** i **+PWR**.
+
+- Port: 8790
+- Dane: montuje `/home/umbrel/umbrel/app-data/hermes-agent/data/offgrid:/data`
+  (konfiguracja `config.json`, `tuya.env`, historia `history.db`, `index.html`)
+- Tryb demo: gdy brak danych z Tuya, symuluje dzień wg parametrów z `config.json`
+- API: `/api/health`, `/api/state`, `/api/control`, `/api/debug` (nagłówek `X-Pin`)
+- Widget: `/widgets/offgrid` (three-stats: SOC, moc, taryfa G12W)
+- Taryfa: G12W wg czasu zimowego (CET): szczyt Pn–Pt 6–13 i 15–22
 
 ---
 
