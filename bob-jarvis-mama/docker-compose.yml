@@ -18,7 +18,7 @@ services:
       APP_PORT: 8765
 
   jarvis:
-    image: ghcr.io/agentaibob/jarvis-mama:0.1.8-fred
+    image: ghcr.io/agentaibob/jarvis-mama:0.1.9-fred
     restart: on-failure
     stop_grace_period: 1m
     init: true
@@ -41,6 +41,9 @@ services:
     environment:
       # -> profil Danka (osobny API server na 8644, włączony w profiles/danka/.env)
       HERMES_BASE_URL: "http://hermes-agent_web_1:8644"
+      # bez access code (patrz server.py: codeless HUD)
+      JARVIS_NO_CODE: "1"
+      JARVIS_CODELESS_DOMAINS: "dawgroch.uk"
       # STT (Whisper) cache na wolumenie (read_only rootfs).
       HF_HOME: /opt/data/.cache/huggingface
     networks:
