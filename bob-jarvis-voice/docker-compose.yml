@@ -28,7 +28,7 @@ services:
   jarvis:
     # Obraz budowany z server/Dockerfile (kontekst server/) i wypychany do
     # rejestru — patrz docs/RELEASE_v012.md. Stąd adres bez `build:`.
-    image: ghcr.io/agentaibob/jarvis-voice:0.1.15
+    image: ghcr.io/agentaibob/jarvis-voice:0.1.16
     restart: on-failure
     stop_grace_period: 1m
     init: true
@@ -56,6 +56,9 @@ services:
     environment:
       # Serwer czyta config/logi z $JARVIS_DATA_DIR (ustawione w obrazie).
       HERMES_BASE_URL: "http://hermes-agent_web_1:8642"  # wspólna sieć docker
+      # bez access code (patrz server.py: codeless HUD)
+      JARVIS_NO_CODE: "1"
+      JARVIS_CODELESS_DOMAINS: "dawgroch.uk"
       # STT (Whisper) cache na wolumenie — read_only rootfs nie pozwala
       # pisac do /root/.cache. Tez TUTAJ, by update nie kasowal.
       HF_HOME: /opt/data/.cache/huggingface
