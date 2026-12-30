@@ -1,0 +1,12 @@
+[Unit]
+Description=PowerWall JK BMS BLE reader
+After=multi-user.target bluetooth.service
+[Service]
+User=pi
+ExecStartPre=+-/usr/sbin/rfkill unblock bluetooth
+ExecStartPre=+-/usr/bin/hciconfig hci0 up
+ExecStart=/usr/bin/python3 -u /home/pi/jk_att.py
+Restart=always
+RestartSec=10
+[Install]
+WantedBy=multi-user.target

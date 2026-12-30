@@ -4,10 +4,10 @@ name: PowerWall
 tagline: Podgląd na żywo awaryjnego zestawu off-grid 12 V
 icon: https://raw.githubusercontent.com/agentaibob/bob-app-store/main/bob-offgrid-monitor/icon.svg
 category: Utilities
-version: "0.1.2"
+version: "0.1.10"
 port: 8790
 description: >-
-  Dashboard awaryjnego off-grid: 4 ogniwa LiFePO4 280 Ah 12,8 V, BMS JK,
+  Dashboard awaryjnego off-grid: 4 ogniwa LiFePO4 315 Ah 12,8 V, BMS JK,
   inwerter SINUS PRO ULTRA, licznik Tuya PowerWall, gniazdka UPS i +PWR.
   Pokazuje na żywo przepływ energii, napięcie, prąd, moc, szacowane SOC,
   taryfę G12W i plan automatycznego przełączania wyspa/sieć. Dostęp z telefonu.
@@ -37,3 +37,7 @@ widgets:
         - icon: "clock"
           text: "POZA SZCZ."
           subtext: "Taryfa G12W"
+releaseNotes: >-
+  Dane baterii z BMS, odczyt inwertera po Modbus, osobne gniazdka UPS i +PWR,
+  automat BMS, słupki ogniw, strzałki przepływu energii z impulsami,
+  wschody i zachody słońca na 30 dni.

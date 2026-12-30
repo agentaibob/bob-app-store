@@ -1,0 +1,95 @@
+{
+  "pin": "",
+  "poll_interval": 5,
+  "history_interval": 30,
+  "control_enabled": false,
+  "auto": false,
+  "battery": {
+    "cells": 4,
+    "capacity_ah": 315,
+    "nominal_v": 12.8,
+    "usable_soc_min": 12,
+    "usable_soc_max": 96,
+    "charge_amps_grid": 20,
+    "psu_w": 320,
+    "idle_w_inverter": 25,
+    "eff_inverter": 0.91
+  },
+  "load": {
+    "default_w": 400
+  },
+  "solar": {
+    "kwp": 0.8,
+    "tilt": 90,
+    "azimuth": "NW",
+    "monthly_kwh_per_kwp": [
+      8.3,
+      15.0,
+      29.4,
+      44.0,
+      57.1,
+      67.4,
+      58.8,
+      52.6,
+      32.7,
+      17.8,
+      9.4,
+      6.9
+    ]
+  },
+  "tariff": {
+    "name": "G12W",
+    "peak_price": 1.17,
+    "offpeak_price": 0.57,
+    "cet_fixed": true
+  },
+  "tuya": {
+    "env": "/data/tuya.env",
+    "devices": {
+      "meter": {
+        "name": "PowerWall",
+        "ip": "192.168.1.10"
+      },
+      "volt": {
+        "name": "VOLT",
+        "ip": "192.168.1.11"
+      },
+      "pwr": {
+        "name": "+PWR",
+        "ip": "192.168.1.12"
+      }
+    },
+    "channels": {
+      "ups": {
+        "device": "volt",
+        "dp": "2"
+      },
+      "pwr": {
+        "device": "pwr",
+        "dp": "1"
+      }
+    },
+    "meter_map": {
+      "v": [
+        "20",
+        0.01
+      ],
+      "a": [
+        "18",
+        0.001
+      ],
+      "w": [
+        "19",
+        0.01
+      ]
+    }
+  },
+  "pin_required": false,
+  "bms_rules": {
+    "enabled": false,
+    "ups_on_soc": 15,
+    "ups_on_v": 12.4,
+    "pwr_off_soc": 100,
+    "stale_min": 10
+  }
+}

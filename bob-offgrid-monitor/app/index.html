@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07110f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>PowerWall — off-grid</title>
+<style>
+  :root{
+    --bg:#07110f; --bg2:#0b1716; --card:#0f1d1b; --card2:#122422; --line:#1c3431;
+    --txt:#e9f2ec; --muted:#8aa39b; --dim:#5d7a72;
+    --green:#3ddc97; --earth:#f4c95d; --amber:#ffb454; --red:#ff6b5e; --blue:#5bc0f8;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  body{padding:14px 12px calc(20px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto}
+  h1{font-size:17px;margin:0;letter-spacing:.5px}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+  .brand{display:flex;align-items:center;gap:8px}
+  .logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(145deg,#1d4f42,#0d2a23);
+    display:flex;align-items:center;justify-content:center;font-size:16px;border:1px solid #23584a}
+  .sub{font-size:11px;color:var(--muted)}
+  .clock{font-variant-numeric:tabular-nums;text-align:right;font-size:12px;color:var(--muted);line-height:1.35}
+  .clock b{display:block;font-size:15px;color:var(--txt)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.4px;
+    padding:4px 9px;border-radius:999px;border:1px solid transparent;white-space:nowrap}
+  .pill.peak{background:rgba(255,107,94,.14);color:#ff9d92;border-color:rgba(255,107,94,.35)}
+  .pill.off{background:rgba(61,220,151,.12);color:#7ff0bb;border-color:rgba(61,220,151,.3)}
+  .pill.isl{background:rgba(91,192,248,.13);color:#9adcff;border-color:rgba(91,192,248,.32)}
+  .pill.grid{background:rgba(138,163,155,.12);color:#b9cec7;border-color:rgba(138,163,155,.25)}
+  .pill.chg{background:rgba(244,201,93,.13);color:#f8d982;border-color:rgba(244,201,93,.32)}
+  .pill.demo{background:rgba(138,163,155,.1);color:#93aaa3;border-color:#203a35}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .muted{color:var(--muted);font-size:12px}
+  .dim{color:var(--dim);font-size:11px}
+  /* hero */
+  .hero{display:flex;gap:14px;align-items:center;padding:14px}
+  .ring{width:124px;height:124px;flex:0 0 124px;border-radius:50%;position:relative;
+    background:conic-gradient(var(--green) calc(var(--soc)*1%), #17302b 0);
+    display:flex;align-items:center;justify-content:center;transition:background .4s}
+  .ring.peak{background:conic-gradient(var(--amber) calc(var(--soc)*1%), #17302b 0)}
+  .ring .in{width:100px;height:100px;border-radius:50%;background:var(--bg2);border:1px solid var(--line);
+    display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ring .pct{font-size:30px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+  .ring .cap{font-size:10px;color:var(--muted);margin-top:4px}
+  .hv{flex:1;min-width:0}
+  .big{font-size:27px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+  .big small{font-size:13px;font-weight:600;color:var(--muted)}
+  .kv{display:flex;gap:14px;margin-top:8px;font-size:12px;color:var(--muted)}
+  .kv b{color:var(--txt);font-variant-numeric:tabular-nums}
+  /* tiles */
+  .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:10px 11px}
+  .tile .l{font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
+  .tile .v{font-size:19px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums}
+  .tile .v small{font-size:11px;font-weight:600;color:var(--muted)}
+  .tile .s{font-size:11px;color:var(--muted);margin-top:2px}
+  /* tariff bar */
+  .tbar{height:8px;border-radius:6px;background:#122421;margin-top:8px;position:relative;overflow:visible}
+  .tbar .seg{position:absolute;top:0;bottom:0;border-radius:6px}
+  .tbar .now{position:absolute;top:-4px;bottom:-4px;width:2px;background:#fff;border-radius:2px;box-shadow:0 0 6px #fff}
+  /* flow */
+  svg.flow{width:100%;height:auto;display:block}
+  .node rect{fill:#0d1a19;stroke:#25332f;stroke-width:1.3;transition:stroke .4s,filter .4s,opacity .4s}
+  .node{--c:#3ddc97}
+  .node.on rect{stroke:var(--c);filter:drop-shadow(0 0 5px var(--c))}
+  .node.off{opacity:.55}
+  .cell-bg{fill:#0a1413;stroke:#2c3f3a;stroke-width:1}
+  .cell-lvl{transition:transform 1.2s cubic-bezier(.3,1.3,.5,1);color:#3ddc97}
+  .cell-lvl rect,.cell-lvl .wave{fill:currentColor}
+  .cell-bub{fill:#f2fffa}
+  .cell-pct{fill:#fff;font-size:9.5px;font-weight:800;text-anchor:middle;paint-order:stroke;stroke:#06100f;stroke-width:2.5px}
+  .cell-v{fill:#e6f2ee;font-size:9.5px;font-weight:700;text-anchor:middle}
+  .cell-n{fill:#7f948e;font-size:8.5px;text-anchor:middle}
+  #n-grid,#n-ups{--c:#5bc0f8} #n-pwr,#n-pv{--c:#f4c95d} #n-inv{--c:#b79cff}
+  .ft{fill:#e9f2ec;font-size:17px;font-weight:800;font-family:inherit;text-anchor:middle;font-variant-numeric:tabular-nums}
+  .fv{fill:#9bb3ab;font-size:10.5px;font-family:inherit;text-anchor:middle;font-variant-numeric:tabular-nums}
+  .fl{fill:#b4cbc3;font-size:11px;font-weight:700;font-family:inherit;text-anchor:middle;letter-spacing:.4px}
+  .track{fill:none;stroke:#1d322e;stroke-width:5;stroke-linecap:round;transition:stroke .4s,opacity .4s}
+  .track.on{opacity:.38}
+  /* chart */
+  canvas{width:100%;height:170px;display:block}
+  .legend{display:flex;gap:12px;font-size:11px;color:var(--muted);margin-top:4px;flex-wrap:wrap}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  /* controls */
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  button{flex:1;min-width:92px;background:var(--card2);color:var(--txt);border:1px solid var(--line);
+    border-radius:11px;padding:10px 8px;font-size:12.5px;font-weight:700;font-family:inherit}
+  button:active{transform:scale(.98)}
+  button.isl{border-color:rgba(91,192,248,.35);color:#9adcff}
+  button.grid{border-color:rgba(138,163,155,.3)}
+  .switch{display:flex;align-items:center;gap:10px;margin-top:10px}
+  .sw{width:44px;height:24px;border-radius:999px;background:#1c302c;position:relative;transition:background .2s;flex:0 0 44px}
+  .sw:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#7d968e;transition:all .2s}
+  .sw.on{background:rgba(61,220,151,.35)}
+  .sw.on:after{left:23px;background:var(--green)}
+  #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(20px);opacity:0;
+    background:#17332e;border:1px solid #2a5a50;padding:9px 14px;border-radius:10px;font-size:12px;transition:all .25s;pointer-events:none}
+  #toast.show{opacity:1;transform:translateX(-50%)}
+  .gate{position:fixed;inset:0;background:#07110fee;display:none;align-items:center;justify-content:center;z-index:50}
+  .gate.show{display:flex}
+  .gate .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;width:min(320px,88vw)}
+  .gate input{width:100%;background:#0a1614;border:1px solid var(--line);color:var(--txt);border-radius:10px;
+    padding:11px;font-size:20px;letter-spacing:6px;text-align:center;margin:12px 0;font-family:inherit}
+  .gate .err{color:var(--red);font-size:12px;min-height:16px}
+</style>
+</head>
+<body>
+
+<div class="head">
+  <div class="brand">
+    <div class="logo">⚡</div>
+    <div><h1>POWERWALL <span class="pill demo" id="srcBadge">DEMO</span></h1>
+      <div class="sub">12 V · 4S LiFePO4 · 315 Ah · SINUS PRO ULTRA</div></div>
+  </div>
+  <div class="clock"><b id="clock">--:--:--</b><span id="date"></span></div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <div><span class="pill off" id="tariffPill">POZA SZCZYTEM</span></div>
+    <div class="muted" id="tariffNext">—</div>
+  </div>
+  <div class="tbar" id="tbar"><div class="now" id="nowMark" style="left:0%"></div></div>
+  <div class="row" style="margin-top:7px">
+    <span class="dim">G12W · czas zimowy</span>
+    <span class="dim" id="priceLine">—</span>
+  </div>
+</div>
+
+<div class="card hero">
+  <div class="ring" id="ring" style="--soc:0"><div class="in">
+    <div class="pct" id="socPct">--</div><div class="cap" id="socKwh">-- kWh</div></div></div>
+  <div class="hv">
+    <div id="modePill" class="pill grid">—</div>
+    <div class="big" style="margin-top:8px" id="powerBig">-- W</div>
+    <div class="muted" id="powerSub">—</div>
+    <div class="kv">
+      <span>V <b id="kvV">--</b></span><span>A <b id="kvA">--</b></span><span>kWh <b id="kvKwh">--</b></span>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row" style="margin-bottom:4px">
+    <div class="l dim" style="letter-spacing:.6px">PRZEPŁYW ENERGII</div>
+    <div class="dim" id="flowSrcHint"></div>
+  </div>
+  <svg class="flow" id="flow" viewBox="0 0 400 694" xmlns="http://www.w3.org/2000/svg">
+    <path class="track" id="l-gu" d="M160,82 V108 H68 V150"/>
+    <path class="track" id="l-gp" d="M200,82 V150"/>
+    <path class="track" id="l-ui" d="M68,228 V262 H150 V306"/>
+    <path class="track" id="l-pi" d="M200,228 V306"/>
+    <path class="track" id="l-vi" d="M332,228 V262 H250 V306"/>
+    <path class="track" id="l-ib" d="M150,392 V426 H100 V470"/>
+    <path class="track" id="l-id" d="M250,392 V426 H300 V470"/>
+    <g id="dots"></g>
+    <g class="node" id="n-grid"><rect x="130" y="6" width="140" height="76" rx="14"/>
+      <text class="fl" x="200" y="23">🔌 SIEĆ</text>
+      <text class="ft" x="200" y="45" id="t-grid">—</text>
+      <text class="fv" x="200" y="60" id="s-grid"></text>
+      <text class="fv" x="200" y="74" id="u-grid"></text></g>
+    <g class="node" id="n-ups" transform="translate(0,30)"><rect x="8" y="120" width="120" height="78" rx="14"/>
+      <text class="fl" x="68" y="137">🔁 UPS</text>
+      <text class="ft" x="68" y="159" id="t-ups">—</text>
+      <text class="fv" x="68" y="174" id="s-ups"></text>
+      <text class="fv" x="68" y="188" id="u-ups"></text></g>
+    <g class="node" id="n-pwr" transform="translate(0,30)"><rect x="140" y="120" width="120" height="78" rx="14"/>
+      <text class="fl" x="200" y="137">⚙️ +PWR</text>
+      <text class="ft" x="200" y="159" id="t-pwr">—</text>
+      <text class="fv" x="200" y="174" id="s-pwr"></text>
+      <text class="fv" x="200" y="188" id="u-pwr"></text></g>
+    <g class="node" id="n-pv" transform="translate(0,30)"><rect x="272" y="120" width="120" height="78" rx="14"/>
+      <text class="fl" x="332" y="137">☀️ PV</text>
+      <text class="ft" x="332" y="159" id="t-pv">—</text>
+      <text class="fv" x="332" y="174" id="s-pv"></text>
+      <text class="fv" x="332" y="188" id="u-pv"></text></g>
+    <g class="node" id="n-inv" transform="translate(0,60)"><rect x="105" y="246" width="190" height="86" rx="14"/>
+      <text class="fl" x="200" y="263">⚡ Inwerter</text>
+      <text class="ft" x="200" y="285" id="t-inv">—</text>
+      <text class="fv" x="200" y="300" id="s-inv"></text>
+      <text class="fv" x="200" y="314" id="u-inv"></text></g>
+    <g class="node" id="n-bat" transform="translate(0,94)"><rect x="12" y="376" width="176" height="216" rx="14"/>
+      <text class="fl" x="100" y="393">🔋 Bateria</text>
+      <text class="ft" x="100" y="415" id="t-bat">—</text>
+      <text class="fv" x="100" y="430" id="s-bat"></text>
+      <text class="fv" x="100" y="444" id="u-bat"></text></g>
+    <g class="node" id="n-dom" transform="translate(0,94)"><rect x="212" y="376" width="176" height="100" rx="14"/>
+      <text class="fl" x="300" y="393">🏠 Dom</text>
+      <text class="ft" x="300" y="415" id="t-dom">—</text>
+      <text class="fv" x="300" y="430" id="s-dom"></text>
+      <text class="fv" x="300" y="444" id="u-dom"></text></g>
+    <g transform="translate(0,94)">
+    <rect x="30" y="463" width="140" height="5" rx="2.5" fill="#19302c"/>
+    <rect id="batBar" x="30" y="463" width="0" height="5" rx="2.5" fill="#3ddc97"/>
+    <g id="cells"></g>
+    </g>
+  </svg>
+</div>
+
+<div class="tiles">
+  <div class="tile"><div class="l">Napięcie pakietu</div><div class="v" id="tileV">-- <small>V</small></div><div class="s">4 ogniwa LiFePO4</div></div>
+  <div class="tile"><div class="l">Prąd baterii</div><div class="v" id="tileA">-- <small>A</small></div><div class="s" id="tileAs">—</div></div>
+  <div class="tile"><div class="l">Energia w baterii</div><div class="v" id="tileKwh">-- <small>kWh</small></div><div class="s" id="tileKwhs">—</div></div>
+  <div class="tile"><div class="l">Taryfa teraz</div><div class="v" id="tileTar">--</div><div class="s" id="tileTars">—</div></div>
+  <div class="tile"><div class="l">PV dziś</div><div class="v" id="tilePv">-- <small>kWh</small></div><div class="s" id="tilePvs">balkon NW</div></div>
+  <div class="tile"><div class="l">Sieć dziś</div><div class="v" id="tileGrid">-- <small>kWh</small></div><div class="s" id="tileGrids">—</div></div>
+  <div class="tile"><div class="l">Ładowanie dziś</div><div class="v" id="tileChg">-- <small>kWh</small></div><div class="s">do baterii</div></div>
+  <div class="tile"><div class="l">Rozładowanie dziś</div><div class="v" id="tileDis">-- <small>kWh</small></div><div class="s">z baterii</div></div>
+</div>
+
+<div class="card" id="bmsCard" style="display:none">
+  <div class="row"><div class="l dim" style="letter-spacing:.6px">🔋 BMS JK — BLUETOOTH</div><div class="dim" id="bmsHead">—</div></div>
+  <div id="bmsCells" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:12px;margin-top:8px;text-align:center"></div>
+  <div id="bmsGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;font-size:12px;margin-top:10px"></div>
+</div>
+
+<div class="card" id="invCard" style="display:none">
+  <div class="row"><div class="l dim" style="letter-spacing:.6px">⚡ INWERTER — MODBUS RTU</div><div class="dim" id="invHead">—</div></div>
+  <div id="invGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;font-size:12px;margin-top:8px"></div>
+  <div class="dim" id="invEnergy" style="margin-top:10px"></div>
+  <div class="dim" id="invAlarms" style="margin-top:4px"></div>
+</div>
+
+<div class="card">
+  <div class="row"><div class="l dim" style="letter-spacing:.6px">OSTATNIE 24 H</div><div class="dim" id="chartRange"></div></div>
+  <canvas id="chart"></canvas>
+  <div class="legend">
+    <span><span class="dot" style="background:#3ddc97"></span>SOC %</span>
+    <span><span class="dot" style="background:#f4c95d"></span>moc baterii</span>
+    <span><span class="dot" style="background:#ff6b5e"></span>szczyt G12W</span>
+  </div>
+</div>
+
+<div class="card" id="sunCard">
+  <div class="row"><div class="l dim" style="letter-spacing:.6px">🌅 SŁOŃCE — 30 DNI (WROCŁAW)</div><div class="dim" id="sunRange"></div></div>
+  <div style="max-height:260px;overflow-y:auto;margin-top:8px">
+    <div id="sunList" style="display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:5px 8px;font-size:12px;font-variant-numeric:tabular-nums"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row"><div class="l dim" style="letter-spacing:.6px">STEROWANIE</div><div class="dim" id="ctlHint"></div></div>
+  <div class="btns">
+    <button class="isl" onclick="act('ups_off')">🏝️ Wyspa<br><span class="dim">odłącz sieć</span></button>
+    <button class="grid" onclick="act('ups_on')">🔌 Sieć<br><span class="dim">przełącz na 230V</span></button>
+    <button onclick="act('force_charge')">🔋 Doładuj<br><span class="dim">UPS + +PWR</span></button>
+  </div>
+  <div class="switch">
+    <div class="sw" id="autoSw" onclick="toggleAuto()"></div>
+    <div><b style="font-size:13px">AUTOMAT G12W</b><div class="muted" id="autoDesc">szczyt → wyspa · poza szczytem → ładowanie</div></div>
+  </div>
+</div>
+
+<div class="card" style="padding:10px 14px">
+  <div class="row"><span class="dim" id="footL">—</span><span class="dim" id="footR">—</span></div>
+</div>
+
+<div id="toast"></div>
+<div class="gate" id="gate"><div class="box">
+  <div style="font-weight:800;font-size:16px">🔒 PowerWall</div>
+  <div class="muted" style="margin-top:4px">Podaj PIN, aby zobaczyć dane.</div>
+  <input id="pinIn" type="password" inputmode="numeric" maxlength="8" autocomplete="off">
+  <div class="err" id="pinErr"></div>
+  <button style="width:100%;margin-top:8px" onclick="tryPin()">Wejdź</button>
+</div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let PIN = localStorage.getItem('pw_pin') || '';
+let S = null, timer = null;
+
+function showGate(msg){ $('gate').classList.add('show'); if(msg) $('pinErr').textContent = msg; }
+function tryPin(){
+  PIN = $('pinIn').value.trim();
+  localStorage.setItem('pw_pin', PIN);
+  fetch('/api/state', {headers:{'X-Pin':PIN}}).then(r=>{
+    if(r.status===401){ $('pinErr').textContent='Zły PIN'; return; }
+    $('gate').classList.remove('show'); refresh();
+  }).catch(()=>{ $('pinErr').textContent='Brak połączenia'; });
+}
+$('pinIn').addEventListener('keydown', e=>{ if(e.key==='Enter') tryPin(); });
+
+function toast(msg){
+  const t=$('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2600);
+}
+
+function fmtW(w){ const a=Math.abs(w); if(a>=1000) return (a/1000).toFixed(2).replace('.',',')+' kW'; return Math.round(a)+' W'; }
+function fmt(v,n=1){ return (v==null||isNaN(v))?'--':Number(v).toFixed(n).replace('.',','); }
+
+async function refresh(){
+  try{
+    const r = await fetch('/api/state', {headers: PIN?{'X-Pin':PIN}:{}});
+    if(r.status===401){ return showGate('PIN nieprawidłowy'); }
+    S = await r.json();
+    render();
+  }catch(e){ /* offline -> zostaje ostatni stan */ }
+}
+
+function modeInfo(){
+  if(!S) return ['grid','—'];
+  if(S.mode==='island') return ['isl', S.pwr?'🏝️ WYSPA + doładowanie z +PWR':'🏝️ WYSPA — bateria zasila dom'];
+  if(S.mode==='charge') return ['chg', S.pwr?'🔋 SIEĆ: dom + ładowanie (+PWR)':'🔋 SIEĆ: dom + ładowanie'];
+  if(S.mode==='bypass') return ['grid','🔌 SIEĆ — bypass, dom z 230V'];
+  return ['grid','🔌 SIEĆ'];
+}
+
+const COL={blue:'#5bc0f8',yel:'#f4c95d',green:'#3ddc97',amber:'#ffb454'};
+const FLOWS={};
+function node(id, on, t, s, u){
+  $('n-'+id).setAttribute('class','node '+(on?'on':'off'));
+  $('t-'+id).textContent=t; $('s-'+id).textContent=s||''; $('u-'+id).textContent=u||'';
+}
+// przepływy w stylu monitora hybrydy: strzałka łamana pod kątem prostym + pojedyncze strzały energii
+const NS='http://www.w3.org/2000/svg';
+const PULSE_RX=12, PULSE_RY=8, PULSE_STEP=36;          // odstęp między czołami impulsów
+function svgEl(tag, attrs, parent){
+  const e=document.createElementNS(NS,tag);
+  for(const k in attrs) e.setAttribute(k,attrs[k]);
+  if(parent) parent.appendChild(e);
+  return e;
+}
+// punkty łamanej z atrybutu d (tylko M x,y / V y / H x)
+function corners(path){
+  const pts=[]; let x=0,y=0;
+  for(const m of path.getAttribute('d').matchAll(/([MVH])\s*([\d.]+)(?:[, ]+([\d.]+))?/g)){
+    if(m[1]==='M'){x=+m[2]; y=+m[3];} else if(m[1]==='V') y=+m[2]; else x=+m[2];
+    pts.push([x,y]);
+  }
+  return pts;
+}
+// obrys: trzon ±SW z prostymi narożnikami, grot symetryczny na ostatnim prostym odcinku
+function arrowShape(path, rev){
+  const pts=corners(path); if(rev) pts.reverse();
+  const SW=6, HW=12, HL=13, R=13;
+  const unit=(a,b)=>{const dx=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dx,dy); return [dx/l,dy/l];};
+  const tip=pts[pts.length-1], u=unit(pts[pts.length-2], tip), n=[-u[1],u[0]];
+  const base=[tip[0]-u[0]*HL, tip[1]-u[1]*HL];
+  // linia środkowa z łukami w narożnikach: [punkt, kierunek]
+  const line=[[pts[0], unit(pts[0],pts[1])]];
+  for(let i=1;i<pts.length-1;i++){
+    const u1=unit(pts[i-1],pts[i]), u2=unit(pts[i],pts[i+1]), V=pts[i];
+    const c=[V[0]-u1[0]*R+u2[0]*R, V[1]-u1[1]*R+u2[1]*R];          // środek łuku
+    for(let k=0;k<=10;k++){
+      const t=k/10*Math.PI/2, co=Math.cos(t), si=Math.sin(t);
+      line.push([[c[0]-u2[0]*R*co+u1[0]*R*si, c[1]-u2[1]*R*co+u1[1]*R*si],
+                 [u1[0]*co+u2[0]*si, u1[1]*co+u2[1]*si]]);
+    }
+  }
+  line.push([base,u]);
+  const f=p=>p[0].toFixed(2)+' '+p[1].toFixed(2);
+  const side=s=>line.map(([p,v])=>f([p[0]-v[1]*SW*s, p[1]+v[0]*SW*s]));
+  const head=[[base[0]+n[0]*HW, base[1]+n[1]*HW], tip, [base[0]-n[0]*HW, base[1]-n[1]*HW]].map(f);
+  return {outline:'M'+side(1).concat(head, side(-1).reverse()).join('L')+'Z',
+          center:'M'+line.map(x=>f(x[0])).concat([f(tip)]).join('L')};
+}
+function flow(id, w, color, rev){
+  const path=$('l-'+id), on=w>5;
+  let f=FLOWS[id];
+  if(!f){
+    const g=svgEl('g',{},$('dots'));
+    const clip=svgEl('clipPath',{id:'ac-'+id},g);
+    // gładki gradient: jasny rdzeń przesunięty w stronę czoła, ogon zanika do zera
+    const grad=svgEl('radialGradient',{id:'pg-'+id, cx:'.5', cy:'.5', r:'.5', fx:'.78', fy:'.5'},g);
+    const stops=[[0,1],[.18,1],[.45,.85],[.72,.35],[1,0]].map(([o,a])=>svgEl('stop',{offset:o,'stop-opacity':a},grad));
+    f=FLOWS[id]={clip:svgEl('path',{},clip), body:svgEl('path',{'stroke-linejoin':'round'},g), stops,
+                 guide:svgEl('path',{fill:'none',stroke:'none'},g), phase:0, rev:null};
+    const pg=svgEl('g',{'clip-path':'url(#ac-'+id+')'},g);
+    f.pg=pg; f.shots=[];
+    f.pg=pg;
+    path.style.display='none';
+  }
+  rev=!!rev&&on;
+  if(f.rev!==rev){
+    f.rev=rev; f.phase=0;
+    const s=arrowShape(path, rev);
+    f.body.setAttribute('d',s.outline); f.clip.setAttribute('d',s.outline);
+    f.guide.setAttribute('d',s.center); f.len=f.guide.getTotalLength();
+    f.cycle=f.len+2*PULSE_RX;
+    const n=Math.max(2, Math.round(f.cycle/PULSE_STEP));          // dłuższa strzałka = więcej impulsów
+    f.shots.forEach(e=>e.remove());
+    f.shots=Array.from({length:n},()=>svgEl('ellipse',{rx:PULSE_RX, ry:PULSE_RY, fill:'url(#pg-'+id+')', opacity:0},f.pg));
+  }
+  f.on=on;
+  f.speed=34+Math.min(w,900)/10;                       // px/s rośnie z mocą
+  f.body.setAttribute('fill', on?color:'#14231f');
+  f.body.setAttribute('fill-opacity', on?.2:.6);
+  f.body.setAttribute('stroke', on?color:'#2a3d37');
+  f.body.setAttribute('stroke-width', on?1.4:1);
+  f.body.style.filter = on?'drop-shadow(0 0 4px '+color+')':'';
+  f.pg.style.display = on?'':'none';
+  f.stops.forEach((s,i)=>s.setAttribute('stop-color', i===0?'#ffffff':color));
+}
+let lastT=null;
+function animate(t){
+  const dt = (lastT===null)?0:Math.min(0.1,(t-lastT)/1000); lastT=t;
+  for(const f of Object.values(FLOWS)){
+    if(!f.on) continue;
+    // kolejne strzały równo rozłożone na torze: wlot -> przelot -> wylot
+    f.phase=(f.phase+f.speed*dt)%f.cycle;
+    const at=v=>{                                     // przedłużenie toru poza oba końce
+      const c=Math.max(0,Math.min(f.len,v)), p=f.guide.getPointAtLength(c);
+      if(v===c) return p;
+      const q=f.guide.getPointAtLength(c===0?1:f.len-1), k=v-c, s=c===0?[q.x-p.x,q.y-p.y]:[p.x-q.x,p.y-q.y];
+      return {x:p.x+s[0]*k, y:p.y+s[1]*k};
+    };
+    f.shots.forEach((e,i)=>{
+      const d=(f.phase+i*f.cycle/f.shots.length)%f.cycle - PULSE_RX;
+      const p=at(d), a=at(d-7), b=at(d+7);            // kąt z sąsiednich punktów = płynny zakręt
+      e.setAttribute('transform','translate('+p.x.toFixed(2)+' '+p.y.toFixed(2)+') rotate('+(Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI).toFixed(1)+')');
+      e.setAttribute('opacity',1);
+    });
+  }
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+// 4 ogniwa z BMS: słupek 2,80–3,60 V; budowane raz, potem tylko aktualizacja
+const CELL_H=72, CELL_Y=482, cellDepth=[0,0,0,0];
+// animacja w JS (jak przepływy) — działa też przy wyłączonych animacjach CSS w systemie
+function animateCells(t){
+  const s=t/1000;
+  for(let i=0;i<4;i++){
+    const w=$('cw'+i); if(!w) break;
+    const x=30+i*38, depth=cellDepth[i];
+    let d='';
+    // unoszenie: dwie wolne sinusoidy; fala: dwie nakładające się, o zmiennej wysokości
+    const bob=1.1*Math.sin(s*0.75+i*1.1)+0.35*Math.sin(s*1.3+i*2.3);
+    const amp=1.9+0.7*Math.sin(s*0.8+i*1.7);
+    for(let k=0;k<=26;k+=2){
+      const y=bob+amp*Math.sin(k/26*6.283*1.1 - s*2.6 + i*1.4)+0.7*Math.sin(k/26*6.283*2.1 + s*1.9 + i);
+      d+=(k?'L':'M')+(x+k)+' '+y.toFixed(2);
+    }
+    w.setAttribute('d', d+'L'+(x+26)+' '+CELL_H+'L'+x+' '+CELL_H+'Z');
+    for(let k=0;k<4;k++){
+      const b=$('cb'+i+'_'+k), f=(s*(.32+.05*k)+k*.27+i*.13)%1;
+      b.setAttribute('cx', (x+[7,19,13,21][k]+1.5*Math.sin(s*3+k+i)).toFixed(2));
+      b.setAttribute('cy', (depth-f*(depth-5)).toFixed(2));
+      b.setAttribute('opacity', depth>8 ? (.85*Math.min(1,f*6,(1-f)*5)).toFixed(2) : 0);
+    }
+  }
+  requestAnimationFrame(animateCells);
+}
+requestAnimationFrame(animateCells);
+function buildCells(){
+  let s='';
+  for(let i=0;i<4;i++){
+    const x=30+i*38, cx=x+13;
+    s+='<clipPath id="cc'+i+'"><rect x="'+x+'" y="'+CELL_Y+'" width="26" height="'+CELL_H+'" rx="6"/></clipPath>'
+      +'<rect x="'+(cx-5)+'" y="'+(CELL_Y-4)+'" width="10" height="4" rx="1.5" fill="#2c3f3a"/>'
+      +'<rect class="cell-bg" style="filter:none;fill:#0a1413;stroke:#2c3f3a" x="'+x+'" y="'+CELL_Y+'" width="26" height="'+CELL_H+'" rx="6"/>'
+      +'<g clip-path="url(#cc'+i+')"><g class="cell-lvl" id="cl'+i+'" style="transform:translateY('+(CELL_Y+CELL_H)+'px)">'
+      +'<path class="wave" id="cw'+i+'" opacity=".75"/>'
+      +[0,1,2,3].map(k=>'<circle class="cell-bub" id="cb'+i+'_'+k+'" r="'+[1.8,1.2,1.5,1][k]+'" opacity="0"/>').join('')+'</g></g>'
+      +'<text class="cell-pct" id="cp'+i+'" x="'+cx+'" y="'+(CELL_Y+CELL_H/2+4)+'"></text>'
+      +'<text class="cell-v" id="cv'+i+'" x="'+cx+'" y="'+(CELL_Y+CELL_H+14)+'">—</text>'
+      +'<text class="cell-n" x="'+cx+'" y="'+(CELL_Y+CELL_H+25)+'">C'+(i+1)+'</text>';
+  }
+  s+='<text class="cell-n" id="cd" x="100" y="'+(CELL_Y+CELL_H+35)+'"></text>';
+  $('cells').innerHTML=s;
+}
+function renderCells(bms, w){
+  if(!$('cl0')) buildCells();
+  const c=bms?bms.cells:null;
+  for(let i=0;i<4;i++){
+    const v=c?c[i]:null;
+    const soc=bms&&bms.soc!=null?bms.soc:S.soc;
+    const p=v==null?0:Math.max(.03,Math.min(1,soc/100));
+    cellDepth[i]=CELL_H*p;
+    $('cp'+i).textContent = v==null?'':Math.round(soc)+'%';
+    const g=$('cl'+i);
+    g.style.transform='translateY('+(CELL_Y+CELL_H*(1-p))+'px)';
+    g.style.color = v==null?'#2c3f3a':(v<3.0||v>3.6)?'#ff6b6b':(v<3.15||v>3.5)?'#f5b642':'#3ddc97';
+    $('cv'+i).textContent = v==null?'—':v.toFixed(3);
+  }
+  $('cd').textContent = c ? 'V · różnica '+Math.round((Math.max(...c)-Math.min(...c))*1000)+' mV' : 'brak danych BMS';
+}
+
+function renderFlow(){
+  const inv=(S.inverter&&S.inverter.work_state!==undefined)?S.inverter:null, ch=(inv&&inv.charger)||{};
+  const bms=(S.bms&&S.bms.cells)?S.bms:null;
+  const ups=S.ups, pwr=S.pwr, island=S.mode==='island';
+  const w=S.w||0, grid=S.grid||0, load=S.load||0, mppt=ch.watt||0;
+  const plugOk = S.plug_ok!==false;
+  // pobór z 230 V: inwerter nie raportuje ładowarki sieciowej, więc bierzemy gniazdko, a w ostateczności szacunek
+  let acIn = 0;
+  if(ups && !island){
+    acIn = Math.abs((inv&&inv.p_grid)||0);
+    if(!pwr && S.ups_w>0) acIn = Math.max(acIn, S.ups_w);
+    else if(!pwr) acIn = Math.max(acIn, load + Math.max(0, w-mppt)/0.9);
+    else acIn = Math.max(acIn, load);
+  }
+  const pwrW = pwr ? (S.pwr_w>0 ? S.pwr_w : (inv ? mppt : 0)) : 0;
+  const pvW  = (!pwr && inv) ? mppt : 0;
+
+  const gridW = (ups||pwr) ? (grid>5 ? grid : acIn) : 0;
+  node('grid', gridW>5, fmtW(gridW), (ups||pwr)&&S.grid_v?fmt(S.grid_v,0)+' V · '+fmt(S.grid_a,1)+' A':'', (ups||pwr)?'pobór łączny':(plugOk?'odłączona':'gniazdko milczy'));
+  node('ups', ups, ups?(acIn>0?fmtW(acIn):'WŁ.'):'WYŁ.', ups&&inv?fmt(inv.grid_v,0)+' V · '+fmt(inv.f_grid,1)+' Hz':(ups?'':'brak 230 V'), ups?'do inwertera':'tryb wyspy');
+  node('pwr', pwr, !plugOk?'?':pwr?(pwrW>0?fmtW(pwrW):'WŁ.'):'WYŁ.', pwr&&inv?fmt(ch.pv_v,1)+' V · MPPT '+fmtW(mppt):'', !plugOk?'stan nieznany':pwr?'zasilacz → MPPT':'zasilacz 32 V');
+  node('pv', pvW>5, pwr?'—':(inv?fmtW(pvW):'—'), pwr?'wspólne wejście':(inv?fmt(ch.pv_v,1)+' V':'brak danych'), pwr?'MPPT z +PWR':'panele balkon');
+  node('inv', !!inv, island?'WYSPA':(w>5?'ŁADOWANIE':'BYPASS'),
+       inv?'obciążenie '+fmt((inv.load_pct||0)*100,0)+'% · '+inv.temp_dc+' °C':'brak danych z inwertera',
+       inv&&w>5?'faza '+(ch.phase_text||'—'):'');
+  node('dom', load>5, load?fmtW(load):'brak danych', load?(island?'zasila bateria':'zasila sieć (UPS)'):'',
+       inv&&load?(inv.s_load||0)+' VA · '+fmt(inv.load_a,1)+' A':(S.load_src==='licznik'?'szacunek z licznika':''));
+  let eta='bateria w spoczynku';
+  const amps=Math.abs(S.a||0), capAh=bms?bms.nominal_ah:315, rem=bms?bms.remaining_ah:capAh*S.soc/100;
+  if(w>5 && amps>0.5) eta='do pełna ok. '+fmtMin((capAh-rem)/amps*60);
+  else if(w<-5 && amps>0.5) eta='do 12% ok. '+fmtMin(Math.max(0,rem-capAh*0.12)/amps*60);
+  node('bat', Math.abs(w)>5, (w>5?'+':w<-5?'−':'')+fmtW(w), fmt(S.soc,0)+'% · '+fmt(S.v,2)+' V · '+fmt(amps,1)+' A',
+       eta+' · '+(S.bat_src||''));
+  $('n-bat').style.setProperty('--c', w<-5?COL.amber:COL.green);
+  $('batBar').setAttribute('width', (140*Math.max(0,Math.min(100,S.soc))/100).toFixed(0));
+  renderCells(bms, w);
+
+  flow('gu', ups?Math.max(acIn,1):0, COL.blue);
+  flow('gp', pwr?Math.max(pwrW,0):0, COL.yel);
+  flow('ui', acIn, COL.blue);
+  flow('pi', pwrW, COL.yel);
+  flow('vi', pvW, COL.yel);
+  flow('ib', Math.abs(w), w<0?COL.amber:COL.green, w<0);
+  flow('id', load, island?COL.amber:COL.blue);
+}
+
+function renderBms(b){
+  const card=$('bmsCard');
+  if(!b || !b.cells){ card.style.display='none'; return; }
+  card.style.display='';
+  const mx=Math.max(...b.cells), mn=Math.min(...b.cells);
+  $('bmsHead').textContent = 'odczyt '+Math.max(0,Math.round(Date.now()/1000-b.rx_ts))+' s temu';
+  $('bmsCells').innerHTML = b.cells.map((v,i)=>'<div><span class="dim">ogniwo '+(i+1)+'</span><br><b style="font-size:15px">'+v.toFixed(3)+' V</b></div>').join('');
+  const rows=[
+    ['SOC (z BMS)', b.soc+' %'],
+    ['Pozostało', fmt(b.remaining_ah,1)+' / '+fmt(b.nominal_ah,1)+' Ah'],
+    ['Pakiet', fmt(b.pack_v,2)+' V · '+fmt(b.current,1)+' A'],
+    ['Różnica ogniw', Math.round((mx-mn)*1000)+' mV'],
+    ['Temperatury', fmt(b.t1,1)+' / '+fmt(b.t2,1)+' °C'],
+    ['Temp. MOS', fmt(b.t_mos,1)+' °C'],
+    ['Balanser', b.balancing ? fmt(b.balance_a,2)+' A' : 'nieaktywny'],
+    ['MOSFET ład. / rozł.', (b.chg_mosfet?'ON':'OFF')+' / '+(b.dis_mosfet?'ON':'OFF')],
+    ['Cykle', b.cycles],
+    ['SOH (wg BMS)', b.soh+' %']
+  ];
+  $('bmsGrid').innerHTML = rows.map(r=>'<div><span class="dim">'+r[0]+'</span><br><b>'+r[1]+'</b></div>').join('');
+}
+
+function renderInverter(inv){
+  const card=$('invCard');
+  if(!inv || inv.work_state===undefined || inv.work_state===null){ if(card) card.style.display='none'; return; }
+  card.style.display='';
+  const ch=inv.charger||{}, st=inv.settings||{}, en=inv.energies||{};
+  $('invHead').textContent = (inv.work_state_text||'')+' · '+fmt(inv.grid_v,1)+' V · '+fmt(inv.f_grid,2)+' Hz';
+  const rows=[
+    ['Tryb pracy', (inv.work_state_text||'')+' ('+inv.work_state+')'],
+    ['Bateria', fmt(inv.batt_v,1)+' V'],
+    ['Ładowanie', fmt(ch.amp,1)+' A · '+(ch.watt||0)+' W'],
+    ['MPPT / faza', (ch.mppt_text||'')+' · '+(ch.phase_text||'')],
+    ['PV (MPPT)', fmt(ch.pv_v,1)+' V'],
+    ['Sieć', fmt(inv.grid_v,1)+' V · '+fmt(inv.grid_a,1)+' A'],
+    ['Obciążenie', (inv.p_load||0)+' W · '+fmt(inv.load_a,1)+' A'],
+    ['Obc. %', fmt((inv.load_pct||0)*100,0)+'% · '+(inv.s_load||0)+' VA'],
+    ['Moc sieci', Math.abs(inv.p_grid||0)+' W · '+(inv.s_grid||0)+' VA'],
+    ['Moc falownika', (inv.p_inv||0)+' W'],
+    ['Bus DC', fmt(inv.bus_v,1)+' V'],
+    ['Temperatury', 'AC '+inv.temp_ac+'°C · DC '+inv.temp_dc+'°C · PV '+ch.temp_rad+'°C'],
+    ['Tryb (ust.)', (st.use_mode_text||'')],
+    ['Max z sieci', fmt(st.grid_max_a,1)+' A'],
+    ['Priorytet ładowania', (st.chg_source_text||'')],
+    ['Max łączny', fmt(st.max_total_a,1)+' A'],
+    ['Odcięcie / pełne', fmt(st.stop_discharge_v,1)+' / '+fmt(st.stop_charge_v,1)+' V'],
+    ['Wersja', 'sw '+inv.sw_ver+' · prot '+inv.protocol]
+  ];
+  $('invGrid').innerHTML = rows.map(r=>'<div><span class="dim">'+r[0]+'</span><br><b style="font-variant-numeric:tabular-nums">'+r[1]+'</b></div>').join('');
+  $('invEnergy').textContent = 'Liczniki: oddane '+fmt(en.discharge_kwh,1)+' kWh · obciążenie '+fmt(en.load_kwh,1)+' kWh · z sieci '+fmt(en.grid_charge_kwh,1)+' kWh · PV '+fmt(ch.pv_kwh,1)+' kWh';
+  const errs=(inv.errors||[]).join(',')+' / '+(inv.warnings||[]).join(',');
+  $('invAlarms').textContent = (errs==='0,0,0 / 0,0' ? '✅ błędy/ostrzeżenia: brak' : '⚠ błędy '+inv.errors+' · ostrz. '+inv.warnings);
+}
+
+function render(){
+  if(!S) return;
+  // naglowek
+  $('srcBadge').textContent = S.source==='tuya' ? 'LIVE' : 'DEMO';
+  $('srcBadge').className = 'pill ' + (S.source==='tuya'?'chg':'demo');
+  $('flowSrcHint').textContent = S.err ? ('⚠ ' + S.err.slice(0,60)) : (S.source==='tuya'?'dane Tuya':'symulacja');
+  // taryfa
+  const peak = S.tariff==='peak';
+  $('tariffPill').textContent = peak ? '⚡ SZCZYT' : '✅ POZA SZCZYTEM';
+  $('tariffPill').className = 'pill ' + (peak?'peak':'off');
+  $('tariffNext').textContent = 'zmiana za ' + fmtMin(S.tariff_next_in_min);
+  $('priceLine').textContent = fmt(S.tariff_price,2) + ' zł/kWh (szac. z dystr.)';
+
+  // ring / hero
+  $('ring').style.setProperty('--soc', Math.max(0,Math.min(100,S.soc)));
+  $('ring').className = 'ring' + (peak?' peak':'');
+  $('socPct').textContent = Math.round(S.soc)+'%';
+  $('socKwh').textContent = fmt(S.kwh_soc,2)+' kWh';
+  const [mc,mt] = modeInfo();
+  $('modePill').className = 'pill '+mc; $('modePill').textContent = mt;
+  const w = S.w||0;
+  $('powerBig').textContent = fmtW(Math.abs(w));
+  $('powerSub').textContent = w>5 ? 'ładowanie baterii' : (w<-5 ? 'rozładowanie baterii' : 'bateria w spoczynku');
+  $('kvV').textContent = fmt(S.v,2); $('kvA').textContent = fmt(S.a,1); $('kvKwh').textContent = fmt(S.kwh_soc,2);
+
+  renderFlow();
+
+  // kafle
+  $('tileV').innerHTML = fmt(S.v,2)+' <small>V</small>';
+  $('tileV').nextElementSibling.textContent = 'źródło: '+(S.bat_src==='BMS'?'BMS JK':'licznik (brak BMS)');
+  $('tileA').innerHTML = fmt(S.a,1)+' <small>A</small>';
+  $('tileAs').textContent = w>5?'ładowanie':(w<-5?'rozładowanie':'spoczynek');
+  $('tileKwh').innerHTML = fmt(S.kwh_soc,2)+' <small>kWh</small>';
+  $('tileKwhs').textContent = 'z '+fmt(S.cap_kwh,2)+' kWh ('+fmt(S.usable_kwh,2)+' użyteczne)';
+  $('tileTar').textContent = peak?'SZCZYT':'POZA SZCZ.';
+  $('tileTars').textContent = fmt(S.tariff_price,2)+' zł/kWh';
+  const d = S.day||{};
+  $('tilePv').innerHTML = fmt(d.pv_kwh,2)+' <small>kWh</small>';
+  $('tilePvs').textContent = 'mierzone tylko bez +PWR';
+  $('tileGrid').innerHTML = fmt(d.grid_kwh,2)+' <small>kWh</small>';
+  $('tileGrids').textContent = 'koszt ok. '+fmt(d.cost_zl,2)+' zł';
+  $('tileChg').innerHTML = fmt(d.charged_kwh,2)+' <small>kWh</small>';
+  $('tileDis').innerHTML = fmt(d.discharged_kwh,2)+' <small>kWh</small>';
+  renderBms(S.bms);
+  renderInverter(S.inverter);
+
+  // sterowanie
+  $('autoSw').className = 'sw' + (S.auto?' on':'');
+  $('ctlHint').textContent = S.source!=='tuya' ? 'DEMO — przełączniki tylko wizualnie' : (S.control_enabled?'STEROWANIE AKTYWNE':'podgląd (sterowanie wyłączone)');
+
+  $('autoDesc').textContent = S.bms_rules ? (S.auto ? 'BMS: SOC ≤15% w szczycie → UPS ON · 100% → +PWR OFF' + (S.rules_last?' · ostatnio: '+S.rules_last:'') : 'automat BMS wyłączony (harmonogramy Tuya działają dalej)') : 'harmonogramy działają w Tuya';
+  $('footL').textContent = 'aktualizacja: ' + (S.now_local||'').slice(11);
+  $('footR').textContent = 'v'+S.version+' · '+(S.source==='tuya'?'Tuya':'symulacja');
+  drawChart();
+}
+
+function fmtMin(m){
+  m=Math.max(0,Math.round(m));
+  if(m>=1440) return (m/1440).toFixed(1).replace('.',',')+' dnia';
+  const h=Math.floor(m/60), r=m%60;
+  if(h>0) return (r?h+' h '+r+' min':h+' h');
+  return r+' min';
+}
+
+// pasek taryfy (z historii, 24h)
+function renderTariffBar(hist){
+  const bar=$('tbar'); bar.querySelectorAll('.seg').forEach(e=>e.remove());
+  if(!hist || !hist.length){ return; }
+  const t0=hist[0].ts, t1=hist[hist.length-1].ts, span=Math.max(1,t1-t0);
+  let start=0, cur=hist[0].tariff;
+  for(let i=1;i<=hist.length;i++){
+    if(i===hist.length || hist[i].tariff!==cur){
+      const s=document.createElement('div'); s.className='seg';
+      s.style.left=(100*(hist[start].ts-t0)/span)+'%';
+      s.style.width=(100*((i<hist.length?hist[i].ts:t1)-hist[start].ts)/span)+'%';
+      s.style.background = cur==='peak' ? 'rgba(255,107,94,.55)' : 'rgba(61,220,151,.35)';
+      bar.appendChild(s);
+      if(i<hist.length){ start=i; cur=hist[i].tariff; }
+    }
+  }
+  const nowPct = (100*(Date.now()/1000 - t0)/span);
+  $('nowMark').style.left = Math.max(0,Math.min(100,nowPct))+'%';
+}
+
+let lastBarAt=0;
+function drawChart(){
+  const hist=S.history||[];
+  if(Date.now()-lastBarAt>5000){ renderTariffBar(hist); lastBarAt=Date.now(); }
+  const c=$('chart'); const dpr=window.devicePixelRatio||1;
+  const W=c.clientWidth, H=170;
+  if(c.width!==W*dpr||c.height!==H*dpr){ c.width=W*dpr; c.height=H*dpr; }
+  const g=c.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0);
+  g.clearRect(0,0,W,H);
+  const now=Date.now()/1000, t0=now-24*3600, t1=now;
+  const L=28,R=6,T=8,B=20, pw=W-L-R, ph=H-T-B;
+  const X=ts=>L+(ts-t0)/(t1-t0)*pw;
+  // siatka
+  g.font='9px sans-serif'; g.fillStyle='#5d7a72'; g.textAlign='right';
+  for(const p of [0,50,100]){
+    const y=T+ph*(1-p/100);
+    g.strokeStyle='#162b27'; g.beginPath(); g.moveTo(L,y); g.lineTo(W-R,y); g.stroke();
+    g.fillText(p+'%',L-4,y+3);
+  }
+  // słupki mocy (skala +-600 W)
+  const maxP=600;
+  g.textAlign='center';
+  for(const h of hist){
+    if(!h.ts||h.ts<t0) continue;
+    const x=X(h.ts), p=Math.max(-maxP,Math.min(maxP,h.p||0));
+    const hh=Math.abs(p)/maxP*(ph/2);
+    g.fillStyle = p>0 ? 'rgba(61,220,151,.55)' : 'rgba(244,201,93,.45)';
+    g.fillRect(x-1.2, p>0 ? T+ph/2-hh : T+ph/2, 2.4, hh);
+  }
+  // linia sredniego poziomu
+  g.strokeStyle='#1c3431'; g.beginPath(); g.moveTo(L,T+ph/2); g.lineTo(W-R,T+ph/2); g.stroke();
+  // SOC
+  g.beginPath(); let first=true;
+  for(const h of hist){
+    if(h.ts<t0) continue;
+    const y=T+ph*(1-Math.max(0,Math.min(100,h.soc||0))/100);
+    if(first){ g.moveTo(X(h.ts),y); first=false; } else g.lineTo(X(h.ts),y);
+  }
+  g.strokeStyle='#3ddc97'; g.lineWidth=2; g.stroke(); g.lineWidth=1;
+  // etykiety godzin (co 6h)
+  g.fillStyle='#5d7a72'; g.textAlign='center';
+  for(let k=0;k<=4;k++){
+    const ts=t0+(t1-t0)*k/4, d=new Date(ts*1000);
+    g.fillText(String(d.getHours()).padStart(2,'0')+':00', X(ts), H-5);
+  }
+  $('chartRange').textContent = 'co 30 s · '+hist.length+' pkt';
+}
+
+async function act(a){
+  try{
+    const r=await fetch('/api/control',{method:'POST',headers:{'X-Pin':PIN,'Content-Type':'application/json'},body:JSON.stringify({action:a})});
+    const j=await r.json();
+    if(j.ok) toast(j.demo?'DEMO: '+(a==='ups_off'?'wyspa':a==='ups_on'?'sieć':'doładuj'):'OK: '+a);
+    else toast('⚠ '+(j.error||'błąd'));
+  }catch(e){ toast('⚠ brak połączenia'); }
+  refresh();
+}
+async function toggleAuto(){
+  if(!S) return; act(S.auto ? 'auto_off' : 'auto_on');
+}
+
+// wschody i zachody: algorytm NOAA, liczone w przeglądarce; okno 30 dni od dziś (czas polski)
+const SUN_LAT=52.2297, SUN_LON=21.0122   /* ustaw swoje */;
+function sunEvent(y,m,d,rise){
+  const rad=Math.PI/180;
+  const day0=Date.UTC(y,m-1,d);
+  let min=720;
+  for(let i=0;i<3;i++){
+    const T=((day0+min*60000)/86400000+2440587.5-2451545)/36525;
+    const L0=(280.46646+T*(36000.76983+T*0.0003032))%360;
+    const M=357.52911+T*(35999.05029-0.0001537*T);
+    const e=0.016708634-T*(0.000042037+0.0000001267*T);
+    const C=Math.sin(M*rad)*(1.914602-T*(0.004817+0.000014*T))+Math.sin(2*M*rad)*(0.019993-0.000101*T)+Math.sin(3*M*rad)*0.000289;
+    const om=125.04-1934.136*T;
+    const lam=L0+C-0.00569-0.00478*Math.sin(om*rad);
+    const eps=23+(26+(21.448-T*(46.815+T*(0.00059-T*0.001813)))/60)/60+0.00256*Math.cos(om*rad);
+    const dec=Math.asin(Math.sin(eps*rad)*Math.sin(lam*rad));
+    const v=Math.tan(eps*rad/2)**2;
+    const eot=4/rad*(v*Math.sin(2*L0*rad)-2*e*Math.sin(M*rad)+4*e*v*Math.sin(M*rad)*Math.cos(2*L0*rad)-0.5*v*v*Math.sin(4*L0*rad)-1.25*e*e*Math.sin(2*M*rad));
+    const ha=Math.acos(Math.cos(90.833*rad)/(Math.cos(SUN_LAT*rad)*Math.cos(dec))-Math.tan(SUN_LAT*rad)*Math.tan(dec))/rad;
+    min=720-4*(SUN_LON+(rise?ha:-ha))-eot;
+  }
+  return new Date(day0+Math.round(min)*60000);
+}
+let sunDay='';
+function renderSun(){
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Warsaw'}).format(new Date());
+  if(today===sunDay) return; sunDay=today;
+  const [y,m,d]=today.split('-').map(Number);
+  const hm=t=>t.toLocaleTimeString('pl-PL',{timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit'});
+  const label=(t,o)=>t.toLocaleDateString('pl-PL',Object.assign({timeZone:'UTC'},o));
+  let html=['Dzień','Wschód','Zachód','Długość'].map(x=>'<span class="dim">'+x+'</span>').join('');
+  let first,last;
+  for(let i=0;i<30;i++){
+    const day=new Date(Date.UTC(y,m-1,d+i,12));
+    const a=[day.getUTCFullYear(),day.getUTCMonth()+1,day.getUTCDate()];
+    const r=sunEvent(...a,true), s=sunEvent(...a,false), len=Math.round((s-r)/60000);
+    const st=i===0?' style="color:var(--earth);font-weight:800"':'';
+    html+=['<span'+st+'>'+label(day,{weekday:'short',day:'2-digit',month:'2-digit'})+'</span>',
+      '<span'+st+'>'+hm(r)+'</span>','<span'+st+'>'+hm(s)+'</span>',
+      '<span'+st+'>'+Math.floor(len/60)+' h '+String(len%60).padStart(2,'0')+' min</span>'].join('');
+    if(i===0) first=day; last=day;
+  }
+  $('sunList').innerHTML=html;
+  $('sunRange').textContent=label(first,{day:'2-digit',month:'2-digit'})+' – '+label(last,{day:'2-digit',month:'2-digit'});
+}
+
+function tick(){ renderSun(); const d=new Date(); $('clock').textContent=d.toLocaleTimeString('pl-PL'); $('date').textContent=d.toLocaleDateString('pl-PL',{weekday:'short',day:'2-digit',month:'2-digit'}); }
+
+function init(){
+  tick(); setInterval(tick,1000);
+  refresh();
+  clearInterval(timer); timer=setInterval(refresh,5000);
+  window.addEventListener('resize', ()=>{ if(S) drawChart(); });
+}
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+[Unit]
+Description=PowerWall inverter Modbus reader
+After=multi-user.target bluetooth.service
+[Service]
+User=pi
+ExecStart=/home/pi/jkvenv/bin/python /home/pi/inv_modbus.py
+Restart=always
+RestartSec=10
+[Install]
+WantedBy=multi-user.target
