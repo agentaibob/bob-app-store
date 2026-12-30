@@ -34,7 +34,7 @@ DB_PATH = os.path.join(DATA_DIR, "history.db")
 CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 PORT = int(os.environ.get("OFFGRID_PORT", "8790"))
 CET = timezone(timedelta(hours=1))
-VERSION = "0.1.11"
+VERSION = "0.1.12"
 
 LOCK = threading.RLock()
 CFG = {}
@@ -283,6 +283,8 @@ class TuyaSource:
     def __init__(self):
         self.dev = {}
         self.last_refresh = 0.0
+        self.retry_at = {}
+        self.good = {}
         self.raw = {}
         self.last_ts = None
         self.ah = float(CFG.get("battery", {}).get("capacity_ah", 280))
@@ -346,7 +348,9 @@ class TuyaSource:
         known = d.get("ver")
         for ver in ([known] if known else []) + [x for x in (3.4, 3.5, 3.3) if x != known]:
             try:
-                dev = tinytuya.Device(d["id"], d["ip"], d["key"])
+                # krótkie limity: nieodpowiadające urządzenie nie może blokować pętli
+                dev = tinytuya.Device(d["id"], d["ip"], d["key"], connection_timeout=3,
+                                      connection_retry_limit=1, connection_retry_delay=0)
                 dev.set_version(ver)
                 dev.set_socketTimeout(3)
                 r = dev.status()
@@ -403,11 +407,22 @@ class TuyaSource:
         def read(role):
             if role not in dps_by_dev:
                 try:
+                    # po błędzie urządzenie odpoczywa 60 s
+                    if time.time() < self.retry_at.get(role, 0):
+                        raise RuntimeError("przerwa po błędzie")
                     dps_by_dev[role] = self._dps(role)
+                    self.good[role] = (time.time(), dps_by_dev[role])
                 except Exception as exc:
+                    if time.time() >= self.retry_at.get(role, 0):
+                        self.retry_at[role] = time.time() + 60
+                        print("tuya %s: %r" % (role, exc), flush=True)
+                    # gniazdka: chwilowy zanik Wi-Fi -> ostatni odczyt (max 90 s)
+                    ts, last = self.good.get(role, (0, None))
+                    if role != "meter" and time.time() - ts < 90:
+                        dps_by_dev[role] = last
+                        return last
                     dps_by_dev[role] = None
                     errs.append("licznik nie odpowiada" if role == "meter" else "gniazdko %s nie odpowiada" % CFG["tuya"]["devices"][role]["name"])
-                    print("tuya %s: %r" % (role, exc), flush=True)
             return dps_by_dev[role]
 
         # bateria: BMS -> licznik Tuya (tylko gdy BMS milczy) -> inwerter
@@ -582,7 +597,7 @@ TUYA = None
 INV = {}
 BMS = {}
 BMS_PATH = os.path.join(DATA_DIR, "bms.json")
-BMS_MAX_AGE = 120
+BMS_MAX_AGE = 240
 INV_MAX_AGE = 60
 
 
