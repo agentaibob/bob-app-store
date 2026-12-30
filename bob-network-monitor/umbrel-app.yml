@@ -4,16 +4,13 @@ name: Network Monitor
 tagline: Real-time system and per-app network traffic
 icon: https://raw.githubusercontent.com/agentaibob/bob-app-store/main/bob-network-monitor/icon.svg
 category: Utilities
-version: "1.0.34"
+version: "2.0.0"
 port: 8124
 description: >-
-  Real-time network traffic monitor for the entire umbrelOS system.
-  Home-screen widget shows live download/upload rates and totals.
-  Web dashboard lists each installed app with 1-second refresh:
-  live speeds, data totals, and the remote IPs each app is connected
-  to (with ports and reverse-DNS service names). Uses host network
-  counters and container interface pairing for accurate per-app names.
-  New apps appear automatically.
+  Live network flow map of the home LAN: every device with its name, IP,
+  MAC and current download/upload speed, read from an ASUS router over a
+  read-only SSH key (configured locally, not shipped with the app). The
+  Umbrel tab keeps the per-app traffic table and history chart.
 developer: Bob
 website: https://github.com/agentaibob/bob-app-store
 submitter: Tomek
