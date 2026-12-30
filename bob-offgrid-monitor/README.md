@@ -1,4 +1,4 @@
-# PowerWall 0.1.10
+# PowerWall 0.1.11
 
 Dashboard off-grid: LiFePO4 4S, BMS JK (BLE), inwerter SINUS PRO ULTRA (Modbus RTU), Tuya.
 

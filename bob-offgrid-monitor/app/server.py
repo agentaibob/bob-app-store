@@ -34,7 +34,7 @@ DB_PATH = os.path.join(DATA_DIR, "history.db")
 CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 PORT = int(os.environ.get("OFFGRID_PORT", "8790"))
 CET = timezone(timedelta(hours=1))
-VERSION = "0.1.10"
+VERSION = "0.1.11"
 
 LOCK = threading.RLock()
 CFG = {}
