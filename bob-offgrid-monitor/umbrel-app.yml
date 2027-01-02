@@ -4,7 +4,7 @@ name: PowerWall
 tagline: Podgląd na żywo awaryjnego zestawu off-grid 12 V
 icon: https://raw.githubusercontent.com/agentaibob/bob-app-store/main/bob-offgrid-monitor/icon.svg
 category: Utilities
-version: "0.1.12"
+version: "0.1.13"
 port: 8790
 description: >-
   Dashboard awaryjnego off-grid: 4 ogniwa LiFePO4 315 Ah 12,8 V, BMS JK,
@@ -38,5 +38,6 @@ widgets:
           text: "POZA SZCZ."
           subtext: "Taryfa G12W"
 releaseNotes: >-
-  Stabilniejszy odczyt: nieodpowiadający licznik lub gniazdko nie blokuje
-  odświeżania, a krótkie przerwy Wi-Fi i BMS nie wywołują alarmów.
+  Baner i oznaczenie "brak danych" zamiast zer, wykres PV, domu i sieci,
+  kody ładowarki PV, dwa kanały +PWR przełączane razem, pojemność wg BMS,
+  stały port USB inwertera oraz skrypt alertu o braku danych.

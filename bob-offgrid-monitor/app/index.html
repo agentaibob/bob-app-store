@@ -86,6 +86,7 @@
   .track.on{opacity:.38}
   /* chart */
   canvas{width:100%;height:170px;display:block}
+  #chartW{height:150px}
   .legend{display:flex;gap:12px;font-size:11px;color:var(--muted);margin-top:4px;flex-wrap:wrap}
   .dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
   /* controls */
@@ -117,10 +118,12 @@
   <div class="brand">
     <div class="logo">⚡</div>
     <div><h1>POWERWALL <span class="pill demo" id="srcBadge">DEMO</span></h1>
-      <div class="sub">12 V · 4S LiFePO4 · 315 Ah · SINUS PRO ULTRA</div></div>
+      <div class="sub" id="specLine">12 V · 4S LiFePO4 · ogniwa 315 Ah · SINUS PRO ULTRA</div></div>
   </div>
   <div class="clock"><b id="clock">--:--:--</b><span id="date"></span></div>
 </div>
+
+<div id="staleBox" role="alert" style="display:none;background:#3a1512;border:1px solid var(--red);color:#ffd2cd;border-radius:14px;padding:10px 14px;margin-bottom:10px;font-size:13px;font-weight:700;line-height:1.5"></div>
 
 <div class="card">
   <div class="row">
@@ -235,6 +238,14 @@
     <span><span class="dot" style="background:#3ddc97"></span>SOC %</span>
     <span><span class="dot" style="background:#f4c95d"></span>moc baterii</span>
     <span><span class="dot" style="background:#ff6b5e"></span>szczyt G12W</span>
+  </div>
+  <div class="dim" style="margin-top:12px;letter-spacing:.6px">MOC [W]</div>
+  <canvas id="chartW"></canvas>
+  <div class="legend">
+    <span><span class="dot" style="background:#f4c95d"></span>PV</span>
+    <span><span class="dot" style="background:#e9f2ec"></span>dom</span>
+    <span><span class="dot" style="background:#5bc0f8"></span>sieć</span>
+    <span class="dim">przerwa = brak pomiaru (PV także przy włączonym +PWR)</span>
   </div>
 </div>
 
@@ -522,18 +533,21 @@ function renderFlow(){
     else if(!pwr) acIn = Math.max(acIn, load + Math.max(0, w-mppt)/0.9);
     else acIn = Math.max(acIn, load);
   }
-  const pwrW = pwr ? (S.pwr_w>0 ? S.pwr_w : (inv ? mppt : 0)) : 0;
-  const pvW  = (!pwr && inv) ? mppt : 0;
+  const pwr2=!!S.pwr2, anyPwr=pwr||pwr2;
+  const pwrW = anyPwr ? (S.pwr_w>0 ? S.pwr_w : (pwr && inv ? mppt : 0)) : 0;
+  const psu = pwr || pwrW>5;                // zasilacze faktycznie pracują
+  const pvW  = (!psu && inv) ? mppt : 0;
 
-  const gridW = (ups||pwr) ? (grid>5 ? grid : acIn) : 0;
-  node('grid', gridW>5, fmtW(gridW), (ups||pwr)&&S.grid_v?fmt(S.grid_v,0)+' V · '+fmt(S.grid_a,1)+' A':'', (ups||pwr)?'pobór łączny':(plugOk?'odłączona':'gniazdko milczy'));
+  const gridW = (ups||anyPwr) ? (grid>5 ? grid : acIn) : 0;
+  node('grid', gridW>5, S.grid==null?'brak danych':fmtW(gridW), (ups||anyPwr)&&S.grid_v?fmt(S.grid_v,0)+' V · '+fmt(S.grid_a,1)+' A':'', (ups||anyPwr)?'pobór łączny':(plugOk?'odłączona':'gniazdko milczy'));
   node('ups', ups, ups?(acIn>0?fmtW(acIn):'WŁ.'):'WYŁ.', ups&&inv?fmt(inv.grid_v,0)+' V · '+fmt(inv.f_grid,1)+' Hz':(ups?'':'brak 230 V'), ups?'do inwertera':'tryb wyspy');
-  node('pwr', pwr, !plugOk?'?':pwr?(pwrW>0?fmtW(pwrW):'WŁ.'):'WYŁ.', pwr&&inv?fmt(ch.pv_v,1)+' V · MPPT '+fmtW(mppt):'', !plugOk?'stan nieznany':pwr?'zasilacz → MPPT':'zasilacz 32 V');
-  node('pv', pvW>5, pwr?'—':(inv?fmtW(pvW):'—'), pwr?'wspólne wejście':(inv?fmt(ch.pv_v,1)+' V':'brak danych'), pwr?'MPPT z +PWR':'panele balkon');
+  node('pwr', psu, !plugOk?'?':anyPwr?fmtW(pwrW):'WYŁ.', plugOk?'K1 '+(pwr?'wł.':'wył.')+' · K2 '+(pwr2?'wł.':'wył.'):'stan nieznany',
+       psu&&inv?fmt(ch.pv_v,1)+' V · MPPT '+fmtW(mppt):'2 × 32 V szeregowo');
+  node('pv', pvW>5, psu?'—':(inv?fmtW(pvW):'brak danych'), psu?'wspólne wejście':(inv?fmt(ch.pv_v,1)+' V':''), psu?'MPPT z +PWR':'panele balkon');
   node('inv', !!inv, island?'WYSPA':(w>5?'ŁADOWANIE':'BYPASS'),
        inv?'obciążenie '+fmt((inv.load_pct||0)*100,0)+'% · '+inv.temp_dc+' °C':'brak danych z inwertera',
        inv&&w>5?'faza '+(ch.phase_text||'—'):'');
-  node('dom', load>5, load?fmtW(load):'brak danych', load?(island?'zasila bateria':'zasila sieć (UPS)'):'',
+  node('dom', load>5, S.load==null?'brak danych':fmtW(load), load?(island?'zasila bateria':'zasila sieć (UPS)'):'',
        inv&&load?(inv.s_load||0)+' VA · '+fmt(inv.load_a,1)+' A':(S.load_src==='licznik'?'szacunek z licznika':''));
   let eta='bateria w spoczynku';
   const amps=Math.abs(S.a||0), capAh=bms?bms.nominal_ah:315, rem=bms?bms.remaining_ah:capAh*S.soc/100;
@@ -546,7 +560,7 @@ function renderFlow(){
   renderCells(bms, w);
 
   flow('gu', ups?Math.max(acIn,1):0, COL.blue);
-  flow('gp', pwr?Math.max(pwrW,0):0, COL.yel);
+  flow('gp', pwrW, COL.yel);
   flow('ui', acIn, COL.blue);
   flow('pi', pwrW, COL.yel);
   flow('vi', pvW, COL.yel);
@@ -600,16 +614,35 @@ function renderInverter(inv){
     ['Priorytet ładowania', (st.chg_source_text||'')],
     ['Max łączny', fmt(st.max_total_a,1)+' A'],
     ['Odcięcie / pełne', fmt(st.stop_discharge_v,1)+' / '+fmt(st.stop_charge_v,1)+' V'],
-    ['Wersja', 'sw '+inv.sw_ver+' · prot '+inv.protocol]
+    ['Wersja', 'sw '+inv.sw_ver+' · prot '+inv.protocol],
+    ['Wyjście falownika', fmt(inv.inv_v,1)+' V · '+fmt(inv.inv_a,1)+' A · '+fmt(inv.f_inv,2)+' Hz'],
+    ['Temp. transformatora', (inv.temp_trafo??'--')+' °C'],
+    ['Przekaźniki', Object.entries(inv.relays||{}).map(([k,v])=>({inv:'falownik',grid:'sieć',load:'obciążenie',n_line:'N',dc:'DC',earth:'uziemienie'}[k]||k)+' '+(v?'ON':'OFF')).join(' · ')||'--'],
+    ['Przekaźniki ładowarki PV', 'bateria '+(ch.batt_relay?'ON':'OFF')+' · PV '+(ch.pv_relay?'ON':'OFF')],
+    ['Kody ładowarki PV', 'błąd '+(ch.err??'--')+' · ostrz. '+(ch.warn??'--')]
   ];
   $('invGrid').innerHTML = rows.map(r=>'<div><span class="dim">'+r[0]+'</span><br><b style="font-variant-numeric:tabular-nums">'+r[1]+'</b></div>').join('');
   $('invEnergy').textContent = 'Liczniki: oddane '+fmt(en.discharge_kwh,1)+' kWh · obciążenie '+fmt(en.load_kwh,1)+' kWh · z sieci '+fmt(en.grid_charge_kwh,1)+' kWh · PV '+fmt(ch.pv_kwh,1)+' kWh';
   const errs=(inv.errors||[]).join(',')+' / '+(inv.warnings||[]).join(',');
-  $('invAlarms').textContent = (errs==='0,0,0 / 0,0' ? '✅ błędy/ostrzeżenia: brak' : '⚠ błędy '+inv.errors+' · ostrz. '+inv.warnings);
+  const ok=errs==='0,0,0 / 0,0' && !ch.err && !ch.warn;
+  $('invAlarms').textContent = ok ? '✅ błędy/ostrzeżenia: brak' : '⚠ inwerter: błędy '+inv.errors+' · ostrz. '+inv.warnings+' | ładowarka PV: błąd '+(ch.err||0)+' · ostrz. '+(ch.warn||0);
+  $('invAlarms').style.color = ok ? '' : 'var(--red)';
+}
+
+function renderStale(){
+  const bad=Object.values(S.sources||{}).filter(x=>!x.ok), box=$('staleBox');
+  box.style.display=bad.length?'':'none';
+  const when=ts=>new Date(ts*1000).toLocaleString('pl-PL',{timeZone:'Europe/Warsaw',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  box.textContent='';
+  bad.forEach(x=>{ const l=document.createElement('div');
+    l.textContent='⚠ '+x.name+': brak danych '+(x.last_ts?'od '+when(x.last_ts):'od uruchomienia aplikacji'); box.appendChild(l); });
 }
 
 function render(){
   if(!S) return;
+  renderStale();
+  const nah=S.bms&&S.bms.nominal_ah;
+  $('specLine').textContent='12 V · 4S LiFePO4 · '+(nah?Math.round(nah)+' Ah wg BMS (ogniwa nominalnie 315 Ah)':'ogniwa 315 Ah')+' · SINUS PRO ULTRA';
   // naglowek
   $('srcBadge').textContent = S.source==='tuya' ? 'LIVE' : 'DEMO';
   $('srcBadge').className = 'pill ' + (S.source==='tuya'?'chg':'demo');
@@ -738,6 +771,37 @@ function drawChart(){
     g.fillText(String(d.getHours()).padStart(2,'0')+':00', X(ts), H-5);
   }
   $('chartRange').textContent = 'co 30 s · '+hist.length+' pkt';
+  drawPower(hist,t0,t1);
+}
+
+// PV, dom i sieć w watach; null albo dziura w czasie przerywa linię
+function drawPower(hist,t0,t1){
+  const c=$('chartW'), dpr=window.devicePixelRatio||1, W=c.clientWidth, H=150;
+  if(c.width!==W*dpr||c.height!==H*dpr){ c.width=W*dpr; c.height=H*dpr; }
+  const g=c.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+  const L=28,R=6,T=8,B=20, pw=W-L-R, ph=H-T-B, X=ts=>L+(ts-t0)/(t1-t0)*pw;
+  const rows=hist.filter(h=>h.ts>=t0);
+  const max=Math.max(200,Math.ceil(Math.max(0,...rows.flatMap(h=>[h.pv||0,h.load||0,h.grid||0]))/200)*200);
+  const Y=v=>T+ph*(1-v/max);
+  g.font='9px sans-serif'; g.fillStyle='#5d7a72'; g.textAlign='right';
+  for(const v of [0,max/2,max]){
+    g.strokeStyle='#162b27'; g.beginPath(); g.moveTo(L,Y(v)); g.lineTo(W-R,Y(v)); g.stroke();
+    g.fillText(Math.round(v),L-4,Y(v)+3);
+  }
+  for(const [key,col] of [['grid','#5bc0f8'],['load','#e9f2ec'],['pv','#f4c95d']]){
+    g.beginPath(); let prev=null;
+    for(const h of rows){
+      if(h[key]==null){ prev=null; continue; }
+      if(prev===null||h.ts-prev>600) g.moveTo(X(h.ts),Y(h[key])); else g.lineTo(X(h.ts),Y(h[key]));
+      prev=h.ts;
+    }
+    g.strokeStyle=col; g.lineWidth=1.4; g.stroke();
+  }
+  g.lineWidth=1; g.fillStyle='#5d7a72'; g.textAlign='center';
+  for(let k=0;k<=4;k++){
+    const ts=t0+(t1-t0)*k/4, x=Math.min(W-16,X(ts));
+    g.fillText(String(new Date(ts*1000).getHours()).padStart(2,'0')+':00', x, H-5);
+  }
 }
 
 async function act(a){

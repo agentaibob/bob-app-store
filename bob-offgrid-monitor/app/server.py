@@ -11,6 +11,8 @@ i serwuje webowy dashboard (mobile-first) + API.
 Tryb demo: gdy brak dzialajacych danych Tuya, symuluje dzien wg parametrow
 z config.json (400 W, G12W, 4S 280 Ah, 32V/10A PSU, PV NW).
 """
+import csv
+import io
 import json
 import math
 import os
@@ -34,7 +36,7 @@ DB_PATH = os.path.join(DATA_DIR, "history.db")
 CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 PORT = int(os.environ.get("OFFGRID_PORT", "8790"))
 CET = timezone(timedelta(hours=1))
-VERSION = "0.1.12"
+VERSION = "0.1.13"
 
 LOCK = threading.RLock()
 CFG = {}
@@ -369,15 +371,21 @@ class TuyaSource:
 
     def set_switch(self, channel, on):
         import tinytuya
-        cc = CFG["tuya"]["channels"][channel]
+        chans = CFG["tuya"]["channels"]
+        cc = chans[channel]
+        dps = [str(cc["dp"])]
+        if channel == "pwr" and "pwr2" in chans:     # K1 i K2 zawsze razem
+            dps.append(str(chans["pwr2"]["dp"]))
         d = self.dev[cc.get("device", "volt")]
         dev = tinytuya.Device(d["id"], d["ip"], d["key"])
         dev.set_version(d.get("ver") or 3.3)
         dev.set_socketTimeout(3)
-        dev.set_value(int(cc["dp"]), bool(on))
+        for dp in dps:
+            dev.set_value(int(dp), bool(on))
         time.sleep(1.0)
         r = dev.status()
-        if not (isinstance(r, dict) and bool(r.get("dps", {}).get(str(cc["dp"]))) == bool(on)):
+        got = r.get("dps", {}) if isinstance(r, dict) else {}
+        if not all(dp in got and bool(got[dp]) == bool(on) for dp in dps):
             raise RuntimeError("gniazdko nie potwierdziło stanu")
 
     @classmethod
@@ -446,7 +454,7 @@ class TuyaSource:
             raise RuntimeError("brak danych: BMS, licznik i inwerter milcza")
 
         plug_ok = True
-        ups = pwr = False
+        ups = pwr = pwr2 = False
         for ch, cc in CFG.get("tuya", {}).get("channels", {}).items():
             dps = read(cc.get("device", "volt"))
             if dps is None:
@@ -457,6 +465,8 @@ class TuyaSource:
                 ups = state
             elif ch == "pwr":
                 pwr = state
+            elif ch == "pwr2":          # drugi kanał gniazdka +PWR: tylko podgląd
+                pwr2 = state
         if not inv:
             errs.append("inwerter milczy")
         elif not plug_ok:
@@ -464,7 +474,7 @@ class TuyaSource:
         self.raw = dps_by_dev
         # każdy kanał ma własne gniazdko = osobny pomiar mocy, napięcia i prądu
         meas = {}
-        for ch, on in (("ups", ups), ("pwr", pwr)):
+        for ch, on in (("ups", ups), ("pwr", pwr or pwr2)):   # gniazdko mierzy sumę kanałów
             cc = CFG["tuya"]["channels"][ch]
             x = dps_by_dev.get(cc.get("device", "volt")) or {}
             meas[ch] = (float(x.get("19", 0) or 0) * 0.1 if on else 0.0,
@@ -505,16 +515,20 @@ class TuyaSource:
             island = not ups
         mode = "island" if island else ("charge" if w > 5 else "bypass")
         # pobór domu: pomiar inwertera; w wyspie awaryjnie z licznika baterii
-        load, load_src = 0.0, ""
+        load, load_src = None, ""     # None = brak danych (nie zero)
         if inv and abs(inv.get("p_load") or 0) > 0:
             load, load_src = float(abs(inv["p_load"])), "inwerter"
         elif mode == "island" and w < -5:
             load, load_src = abs(w) * 0.91, "licznik"
+        elif inv:
+            load, load_src = 0.0, "inwerter"
         # panele i zasilacz mają wspólne wejście MPPT: PV da się zmierzyć tylko bez +PWR
         mppt = float((inv or {}).get("charger", {}).get("watt", 0) or 0)
-        pv = mppt if (inv and not pwr) else 0.0
+        pv = mppt if (inv and not pwr and pwr_w <= 5) else None
+        if not plug_ok:
+            grid_w = None
         grid_a = meas["ups"][2] + meas["pwr"][2]
-        return {"v": v, "a": a, "w": w, "soc": self.soc, "ups": ups, "pwr": pwr,
+        return {"v": v, "a": a, "w": w, "soc": self.soc, "ups": ups, "pwr": pwr, "pwr2": pwr2,
                 "kwh": 0.0, "pv": pv, "load": load, "load_src": load_src, "grid": grid_w,
                 "bat_src": bat_src, "grid_a": grid_a, "grid_v": grid_v, "pwr_w": pwr_w, "ups_w": ups_w, "mode": mode,
                 "plug_ok": plug_ok, "warn": " · ".join(errs)}
@@ -570,7 +584,7 @@ class BmsRules:
         if not data.get("plug_ok"):
             return
         local = datetime.now(timezone.utc).astimezone(WARSAW)
-        for ch, on, why in self.decide(cfg, bms_fresh(), data["ups"], data["pwr"], local, time.time()):
+        for ch, on, why in self.decide(cfg, bms_fresh(), data["ups"], data["pwr"] or data.get("pwr2"), local, time.time()):
             name = "UPS" if ch == "ups" else "+PWR"
             try:
                 TUYA.set_switch(ch, on)
@@ -612,6 +626,29 @@ def bms_fresh():
         d = dict(BMS)
     return d if d and time.time() - d.get("rx_ts", 0) < BMS_MAX_AGE else None
 LAST_SAMPLE = 0.0
+START = time.time()
+PLUG_MAX_AGE = 120
+
+
+def source_status():
+    """Świeżość każdego źródła; przed pierwszym odczytem wiek liczony od startu."""
+    now = time.time()
+    with LOCK:
+        items = [("inverter", "Inwerter (USB)", INV.get("rx_ts", 0), INV_MAX_AGE),
+                 ("bms", "BMS (Bluetooth)", BMS.get("rx_ts", 0), BMS_MAX_AGE)]
+    if TUYA is not None:
+        for role in ("volt", "pwr"):
+            name = CFG.get("tuya", {}).get("devices", {}).get(role, {}).get("name", role)
+            items.append((role, "Gniazdko " + name, TUYA.good.get(role, (0, None))[0], PLUG_MAX_AGE))
+    out = {}
+    for key, name, ts, max_age in items:
+        age = now - (ts or START)
+        out[key] = {"name": name, "ok": age < max_age, "last_ts": int(ts) if ts else None, "age": int(age)}
+    return out
+
+
+def r1(x):
+    return None if x is None else round(x, 1)
 
 
 def collector():
@@ -661,9 +698,9 @@ def collector():
                 STATE.update({
                     "ts": int(now_utc.timestamp()), "v": round(data["v"], 2), "a": round(data["a"], 2),
                     "w": round(data["w"], 1), "soc": round(data["soc"], 1), "mode": data.get("mode", "live"),
-                    "tariff": tariff, "ups": bool(data.get("ups")), "pwr": bool(data.get("pwr")),
-                    "pv": round(data.get("pv", 0.0), 1), "load": round(data.get("load", 0.0), 1),
-                    "grid": round(data.get("grid", 0.0), 1), "grid_v": round(data.get("grid_v", 0.0), 1),
+                    "tariff": tariff, "ups": bool(data.get("ups")), "pwr": bool(data.get("pwr")), "pwr2": bool(data.get("pwr2")),
+                    "pv": r1(data.get("pv", 0.0)), "load": r1(data.get("load", 0.0)),
+                    "grid": r1(data.get("grid", 0.0)), "grid_v": round(data.get("grid_v", 0.0), 1),
                     "pwr_w": round(data.get("pwr_w", 0.0), 1), "ups_w": round(data.get("ups_w", 0.0), 1),
                     "kwh": data.get("kwh", 0.0),
                     "load_src": data.get("load_src", ""), "bat_src": data.get("bat_src", ""), "grid_a": round(data.get("grid_a", 0.0), 2),
@@ -703,10 +740,12 @@ def day_stats():
             ch += pm * dt / 3600.0
         else:
             dis += -pm * dt / 3600.0
-        pvk += (r[2] + p0[2]) / 2.0 * dt / 3600.0
-        g = (r[4] + p0[4]) / 2.0
-        grd += g * dt / 3600.0
-        cost += g * dt / 3600.0 * tariff_price(r[5]) / 1000.0
+        if r[2] is not None and p0[2] is not None:
+            pvk += (r[2] + p0[2]) / 2.0 * dt / 3600.0
+        if r[4] is not None and p0[4] is not None:
+            g = (r[4] + p0[4]) / 2.0
+            grd += g * dt / 3600.0
+            cost += g * dt / 3600.0 * tariff_price(r[5]) / 1000.0
     return {"charged_kwh": round(ch / 1000, 3), "discharged_kwh": round(dis / 1000, 3),
             "pv_kwh": round(pvk / 1000, 3), "grid_kwh": round(grd / 1000, 3), "cost_zl": round(cost, 2)}
 
@@ -753,11 +792,16 @@ def build_state():
     s["inverter"] = inv_fresh() or {}
     bms = bms_fresh()
     s["bms"] = bms or {}
+    if bms and float(bms.get("nominal_ah") or 0) > 0:     # pojemność wg BMS zamiast z konfiguracji
+        cap_kwh = float(bms["nominal_ah"]) * float(b.get("nominal_v", 12.8)) / 1000.0
+        s["cap_kwh"] = cap_kwh
+        s["usable_kwh"] = cap_kwh * (float(b.get("usable_soc_max", 96)) - float(b.get("usable_soc_min", 12))) / 100.0
     s["soc_source"] = "bms" if bms else "szacunek"
     if bms:
         s["soc"] = float(bms["soc"])
         s["kwh_soc"] = round(float(bms.get("remaining_ah", 0)) * float(b.get("nominal_v", 12.8)) / 1000.0, 2)
     s["version"] = VERSION
+    s["sources"] = source_status()
     s["bms_rules"] = bool(cfg.get("bms_rules", {}).get("enabled"))
     s["rules_last"] = RULES.last
     return s
@@ -792,6 +836,13 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
         except BrokenPipeError:
             pass
+
+    def _csv(self, rows, header):
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(header)
+        w.writerows(rows)
+        return self._send(200, buf.getvalue(), "text/csv; charset=utf-8")
 
     def _pin_ok(self):
         if not CFG.get("pin_required", False):
@@ -843,6 +894,65 @@ class Handler(BaseHTTPRequestHandler):
                 rows = con.execute("SELECT ts,v,a,p,soc,tariff,mode,ups,pwr,pv,load,grid,src FROM samples ORDER BY ts DESC LIMIT 50").fetchall()
                 con.close()
                 return self._send(200, json.dumps(rows))
+            if path in ("/api/grafana/series", "/api/grafana/now"):
+                # CSV dla Grafana (Infinity datasource): /api/grafana/series?seconds=21600
+                q = parse_qs(urlparse(self.path).query)
+                if path.endswith("/now"):
+                    st = build_state()
+                    hdr = ["time", "v", "a", "w", "soc", "pv", "load", "grid",
+                           "grid_v", "mode", "tariff", "ups", "pwr"]
+                    row = [datetime.fromtimestamp(int(st.get("ts", time.time())), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                           st.get("v", 0), st.get("a", 0), st.get("w", 0), st.get("soc", 0),
+                           st.get("pv", 0), st.get("load", 0), st.get("grid", 0),
+                           st.get("grid_v", 0), st.get("mode", ""), st.get("tariff", ""),
+                           int(bool(st.get("ups"))), int(bool(st.get("pwr")))]
+                    return self._csv([row], hdr)
+                try:
+                    seconds = float((q.get("seconds") or [None])[0] or 0)
+                except Exception:
+                    seconds = 0.0
+                frm = (q.get("from") or [None])[0]
+                to = (q.get("to") or [None])[0]
+                if frm and to:
+                    try:
+                        t_from = int(float(frm)); t_to = int(float(to))
+                        # frontend potrafi podać ms (1e12) albo sekundy/1000 (1.8e6) — normalizuj do sekund
+                        for _nm in range(3):
+                            if t_from > 100000000000:
+                                t_from //= 1000
+                            if t_to > 100000000000:
+                                t_to //= 1000
+                            if 0 < t_from < 1000000000:
+                                t_from *= 1000
+                            if t_to < 1000000000:
+                                t_to *= 1000
+                    except Exception:
+                        t_from = t_to = 0
+                else:
+                    t_to = int(time.time())
+                    t_from = 0
+                if t_from <= 0 or t_to <= t_from:
+                    if seconds <= 0:
+                        try:
+                            seconds = float((q.get("minutes") or ["180"])[0]) * 60.0
+                        except Exception:
+                            seconds = 10800.0
+                    seconds = max(300.0, min(seconds, 7 * 86400.0))
+                    t_to = int(time.time())
+                    t_from = t_to - int(seconds)
+                t_to = min(t_to, int(time.time()) + 60)
+                con = db()
+                rows = con.execute(
+                    "SELECT ts,v,a,p,soc,pv,load,grid,mode,tariff,ups,pwr FROM samples "
+                    "WHERE ts>=? AND ts<=? ORDER BY ts", (t_from, t_to)).fetchall()
+                con.close()
+                hdr = ["time", "v", "a", "w", "soc", "pv", "load", "grid", "mode", "tariff", "ups", "pwr"]
+                out = []
+                for r in rows:
+                    row = [datetime.fromtimestamp(r[0], timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")]
+                    row += [("" if x is None else x) for x in r[1:]]
+                    out.append(row)
+                return self._csv(out, hdr)
         return self._send(404, json.dumps({"error": "not found"}))
 
     def do_POST(self):

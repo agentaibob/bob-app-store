@@ -67,6 +67,10 @@
       "pwr": {
         "device": "pwr",
         "dp": "1"
+      },
+      "pwr2": {
+        "device": "pwr",
+        "dp": "2"
       }
     },
     "meter_map": {

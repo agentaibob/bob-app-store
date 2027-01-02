@@ -14,7 +14,7 @@ import urllib.request
 
 import serial
 
-PORT = "/dev/ttyUSB0"
+PORT = "/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0"
 BAUD = 19200
 SLAVE = 4
 API = "http://UMBREL_IP:8790/api/inverter"
